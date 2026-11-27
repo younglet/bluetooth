@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>重力小球 · 蓝牙遥控 Demo</title>
+<style>
+  :root{ --bg:#071727; --panel:#0B2233; --edge:#1D4A63; --ink:#7BF9F6; --muted:#4E93A3; --ok:#4BE3A0; --err:#FF7B7B; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:radial-gradient(1000px 500px at 20% -10%,#123a55 0%,#071727 60%);
+        color:#dff6ff; font-family:"Segoe UI","Microsoft YaHei",Arial,sans-serif; min-height:100vh; }
+  header{ display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+          padding:10px 14px; border-bottom:1px solid var(--edge); }
+  h1{ margin:0 6px 0 0; font-size:16px; color:var(--ink); font-weight:600; letter-spacing:1px; }
+  button{ background:#134a63; color:#dff6ff; border:1px solid #2b7f9c; border-radius:8px;
+          padding:7px 13px; font-size:14px; cursor:pointer; }
+  button:hover:not(:disabled){ background:#19627f; }
+  button:disabled{ opacity:.4; cursor:not-allowed; }
+  button.primary{ background:var(--ok); border-color:var(--ok); color:#05261a; font-weight:700; }
+  button.accent{ background:#1d5f8a; border-color:#3a9fd0; }
+  #status{ font-size:13px; color:var(--muted); }
+  #status.bad{ color:var(--err); }
+  main{ display:flex; justify-content:center; padding:14px; }
+  #game{ display:block; border:1px solid var(--edge); border-radius:10px; background:var(--bg); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>重力小球</h1>
+  <button class="primary" id="btnConnect">连接设备</button>
+  <button class="accent" id="btnCheck">check_and_run</button>
+  <button id="btnSend">发送</button>
+  <button id="btnRun">运行</button>
+  <span id="status">未连接</span>
+</header>
+
+<main>
+  <canvas id="game"></canvas>
+</main>
+
+<!-- ★ 本网页互动的身份。做新互动时改这几行 + 换 view -->
+<script>
+window.CONFIG = {
+  id:       'tilt_ball',      // 互动 id -> 设备 /sd/script/tilt_ball/
+  protocol: 'tilt_v1',        // web/protocols/ 里注册的协议名
+};
+</script>
+
+<script src="gravity.js"></script>        <!-- 物理/关卡【本案例】（纯逻辑） -->
+<script src="views/ball.js"></script>     <!-- 画面【本案例】 -->
+<script src="transport.js"></script>      <!-- 传输层【框架】：BLE NUS + Com-B -->
+<script src="protocol.js"></script>       <!-- 协议层【框架】：信封 + 拆包器 + CHECK 帧 -->
+<script src="protocols/tilt_v1.js"></script> <!-- 业务协议【本案例】 -->
+<script src="app.js"></script>            <!-- 控制器【框架】：连接/发送/运行/check_and_run -->
+</body>
+</html>

@@ -1,0 +1,55 @@
+{
+  "manifest_version": 4,
+  "note": "网页互动清单。设备端布局：flash 根目录只有 srun.py（启动器），所有互动代码在 /sd/script/<id>/；中转文件用 _x_ 前缀，启动器用完即删，根目录保持干净。",
+  "device": {
+    "root_launcher": "srun.py",
+    "root_launcher_version": "1.2.0",
+    "cmd_file": "_cmd.py",
+    "transfer_prefix": "_x_",
+    "script_root": "/sd/script",
+    "common_dir": "/sd/script/common",
+    "common_version_file": "/sd/script/common/version.py",
+    "commands": ["run <id>", "install <id>", "install_common", "check", "clean", "ls", "root", "version"]
+  },
+  "interactions": [
+    {
+      "id": "tilt_ball",
+      "title": "倾斜遥控（重力小球）",
+      "desc": "读 IMU 把倾斜按 TILT v1 发给网页，网页 Canvas 画迷宫小球，设备屏幕只显示水平仪。",
+      "protocol": "tilt_v1",
+      "view": "ball",
+      "files": {
+        "main": "tilt_ball/main.py",
+        "version": "tilt_ball/version.py"
+      }
+    },
+    {
+      "id": "tilt_log",
+      "title": "倾斜数据监视器",
+      "desc": "在倾斜基础上多发一帧状态（角度/峰值），并用板载 RGB 灯指示方向。",
+      "protocol": "tilt_v1",
+      "view": "tilt-log",
+      "files": {
+        "main": "tilt_log/main.py",
+        "version": "tilt_log/version.py"
+      }
+    }
+  ],
+  "common": {
+    "dir": "common",
+    "version_file": "common/version.py",
+    "files": [
+      "common/ble_io.py",
+      "common/version.py"
+    ]
+  },
+  "framework": {
+    "dir": "scripts",
+    "files": [
+      "scripts/srun.py",
+      "scripts/check.py",
+      "scripts/manifest.json",
+      "scripts/_template.py"
+    ]
+  }
+}

@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Web蓝牙控制与数据可视化</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --primary-color: #4CAF50;
+      --secondary-color: #2196F3;
+      --warning-color: #ff9800;
+      --danger-color: #f44336;
+      --light-gray: #f5f5f5;
+      --medium-gray: #eee;
+      --dark-gray: #333;
+      --border-radius: 8px;
+      --shadow: 0 2px 4px rgba(0,0,0,0.05);
+    }
+
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      max-width: 1000px;
+      margin: 20px auto;
+      padding: 20px;
+      line-height: 1.6;
+      color: var(--dark-gray);
+    }
+
+    .container {
+      margin-bottom: 25px;
+      padding: 20px;
+      border: 1px solid var(--medium-gray);
+      border-radius: var(--border-radius);
+      box-shadow: var(--shadow);
+      transition: box-shadow 0.3s;
+    }
+
+    .container:hover {
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+
+    h1, h3, h4 {
+      color: var(--dark-gray);
+      margin-top: 0;
+    }
+
+    h1 {
+      color: var(--secondary-color);
+      border-bottom: 2px solid var(--medium-gray);
+      padding-bottom: 10px;
+      margin-bottom: 20px;
+    }
+
+    .control-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 20px;
+      align-items: center;
+    }
+
+    button {
+      padding: 10px 20px;
+      background-color: var(--primary-color);
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background-color 0.3s, transform 0.1s;
+      font-size: 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    button:disabled {
+      background-color: #cccccc;
+      cursor: not-allowed;
+      transform: none;
+      opacity: 0.7;
+    }
+
+    button:hover:not(:disabled) {
+      background-color: #45a049;
+      transform: translateY(-1px);
+    }
+
+    button:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    #deviceList {
+      margin-top: 15px;
+      padding: 15px;
+      border: 1px dashed #ccc;
+      min-height: 50px;
+      border-radius: 4px;
+      background-color: #fff;
+    }
+
+    .device-item {
+      background-color: #f9f9f9;
+      border-radius: 4px;
+      padding: 12px;
+      margin-bottom: 10px;
+      border-left: 3px solid var(--secondary-color);
+      transition: box-shadow 0.2s, transform 0.2s;
+    }
+
+    .device-item:hover {
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+      transform: translateX(2px);
+    }
+
+    .device-connected {
+      border-left-color: var(--primary-color);
+    }
+
+    .device-connected::before {
+      content: "●";
+      color: var(--primary-color);
+      margin-right: 5px;
+    }
+
+    .connect-btn {
+      background-color: var(--secondary-color);
+      padding: 6px 12px;
+      margin-top: 8px;
+      font-size: 14px;
+    }
+
+    .connect-btn:hover {
+      background-color: #0b7dda;
+    }
+
+    .log {
+      margin-top: 20px;
+      padding: 15px;
+      background-color: var(--light-gray);
+      border-radius: 4px;
+      height: 200px;
+      overflow-y: auto;
+      font-family: monospace;
+      font-size: 13px;
+      line-height: 1.5;
+      border: 1px solid var(--medium-gray);
+    }
+
+    .log-entry {
+      margin-bottom: 5px;
+      padding-left: 5px;
+    }
+
+    .log-error {
+      color: var(--danger-color);
+    }
+
+    .log-info {
+      color: #333;
+    }
+
+    .log-success {
+      color: var(--primary-color);
+    }
+
+    /* 图表容器样式 */
+    .chart-container {
+      margin-top: 30px;
+      padding: 20px;
+      border: 1px solid var(--medium-gray);
+      border-radius: var(--border-radius);
+      box-shadow: var(--shadow);
+      height: 400px;
+      position: relative;
+    }
+
+    .chart-controls {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      display: flex;
+      gap: 5px;
+    }
+
+    .chart-btn {
+      padding: 5px 10px;
+      font-size: 12px;
+    }
+
+    /* 自定义数据发送区域样式 */
+    .custom-data-section {
+      margin-top: 20px;
+      padding-top: 15px;
+      border-top: 1px solid var(--medium-gray);
+    }
+
+    .data-input-group {
+      display: flex;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      padding: 8px 12px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 14px;
+      transition: border-color 0.3s;
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--secondary-color);
+      outline: none;
+      box-shadow: 0 0 0 2px rgba(33, 150, 243, 0.2);
+    }
+
+    #sendCustomBtn {
+      background-color: var(--warning-color);
+    }
+
+    #sendCustomBtn:hover {
+      background-color: #e68900;
+    }
+
+    /* 模态框样式 */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: rgba(0, 0, 0, 0.5);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+      visibility: hidden;
+      opacity: 0;
+      transition: visibility 0s linear 0.25s, opacity 0.25s;
+    }
+
+    .modal-overlay.active {
+      visibility: visible;
+      opacity: 1;
+      transition-delay: 0s;
+    }
+
+    .modal {
+      background-color: white;
+      padding: 20px;
+      border-radius: var(--border-radius);
+      width: 90%;
+      max-width: 400px;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+      transform: translateY(-20px);
+      transition: transform 0.3s;
+    }
+
+    .modal-overlay.active .modal {
+      transform: translateY(0);
+    }
+
+    .modal h3 {
+      margin-bottom: 15px;
+      color: var(--dark-gray);
+    }
+
+    .modal-footer {
+      margin-top: 20px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .modal-btn {
+      padding: 8px 16px;
+    }
+
+    .cancel-btn {
+      background-color: var(--danger-color);
+    }
+
+    .cancel-btn:hover {
+      background-color: #d32f2f;
+    }
+
+    /* 状态指示器 */
+    .status-indicator {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 5px;
+    }
+
+    .status-disconnected {
+      background-color: #ccc;
+    }
+
+    .status-connected {
+      background-color: var(--primary-color);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0% { opacity: 1; }
+      50% { opacity: 0.5; }
+      100% { opacity: 1; }
+    }
+
+    /* 电池电量显示 */
+    .battery-status {
+      margin: 15px 0;
+      padding: 10px;
+      background-color: rgba(33, 150, 243, 0.1);
+      border-radius: var(--border-radius);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .battery-icon {
+      width: 40px;
+      height: 25px;
+      position: relative;
+    }
+
+    .battery-level {
+      flex: 1;
+    }
+
+    .battery-value {
+      font-weight: bold;
+      font-size: 16px;
+    }
+
+    .battery-percentage {
+      margin-left: 10px;
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-size: 12px;
+      color: white;
+      background-color: var(--primary-color);
+    }
+
+    .battery-low {
+      background-color: var(--danger-color);
+    }
+
+    .battery-medium {
+      background-color: var(--warning-color);
+    }
+
+    .battery-high {
+      background-color: var(--primary-color);
+    }
+
+    /* 响应式调整 */
+    @media (max-width: 768px) {
+      .control-group {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      
+      button {
+        width: 100%;
+        justify-content: center;
+      }
+      
+      .data-input-group {
+        flex-direction: column;
+      }
+      
+      .chart-container {
+        height: 300px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <h1>Web蓝牙扫描连接与数据可视化</h1>
+
+  <div class="container">
+    <h3>蓝牙控制
+      <span style="font-size: 14px; font-weight: normal; margin-left: 10px;">
+        <span class="status-indicator status-disconnected" id="connectionStatus"></span>
+        <span id="connectionText">未连接</span>
+      </span>
+    </h3>
+    
+    <!-- 电池电量显示区域 -->
+    <div class="battery-status" id="batteryStatus" style="display: none;">
+      <div class="battery-icon">
+        <svg width="40" height="25" viewBox="0 0 40 25">
+          <rect x="2" y="2" width="30" height="21" rx="2" ry="2" fill="none" stroke="#333" stroke-width="2"/>
+          <rect x="34" y="7" width="4" height="11" rx="1" ry="1" fill="#333"/>
+          <rect x="4" y="4" width="26" height="17" rx="1" ry="1" fill="#4CAF50" id="batteryFill"/>
+        </svg>
+      </div>
+      <div class="battery-level">
+        <div>电池电压: <span class="battery-value" id="batteryVoltage">-- mV</span></div>
+        <div>电量百分比: <span class="battery-percentage battery-high" id="batteryPercentage">--%</span></div>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <button id="scanBtn" onclick="startScan()">
+        <span>开始扫描BLE设备</span>
+      </button>
+      <button id="stopBtn" onclick="stopScan()" disabled>
+        <span>停止扫描</span>
+      </button>
+      <button onclick="testWrite()">
+        <span>测试发送数据(TEST)</span>
+      </button>
+      <button onclick="openCustomDataModal()">
+        <span>发送自定义数据</span>
+      </button>
+      <button id="disconnectBtn" onclick="disconnect()" disabled>
+        <span>断开连接</span>
+      </button>
+    </div>
+
+    <div id="deviceList">
+      扫描到的设备将显示在这里...
+    </div>
+
+    <!-- 自定义数据发送区域 -->
+    <div class="custom-data-section">
+      <h4>快速发送数据</h4>
+      <p style="font-size:13px;color:#666;margin:8px 0;">
+        支持 <strong>Hex 二进制</strong>（空格分隔，如 <code>AE B0 00 1A...</code>）或普通文本（如 <code>TEST</code>）。
+        Com-B 脚本下发请用 Hex，发一帧等 Notify 应答后再发下一帧。
+      </p>
+      <div class="data-input-group">
+        <input type="text" id="quickDataInput" placeholder="Hex: AE B0 00 1A ... 或文本 TEST"
+               value="AE B0 00 1A 0A 01 80 D3 01 01 00 00 00 09 3C E1 1E 06 05 74 31 2E 70 79 48 F8">
+        <button id="quickSendBtn" onclick="sendQuickData()">快速发送</button>
+      </div>
+      <div class="data-input-group" style="margin-top:10px;">
+        <button onclick="sendScriptTestSequence()" style="background-color:#2196F3;">一键发送 t1.py 三帧</button>
+        <button onclick="sendScriptExec()" style="background-color:#2196F3;">执行 t1.py</button>
+        <button onclick="sendScriptStop()" style="background-color:#f44336;">停止脚本</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 数据可视化图表 -->
+  <div class="chart-container">
+    <h3>蓝牙接收数据可视化</h3>
+    <div class="chart-controls">
+      <button class="chart-btn" onclick="clearChart()">清除图表</button>
+      <button class="chart-btn" onclick="toggleChartLines()">切换线条显示</button>
+    </div>
+    <canvas id="dataChart"></canvas>
+  </div>
+
+  <div class="log" id="log">
+    日志信息将显示在这里...
+  </div>
+
+  <!-- 自定义数据发送模态框 -->
+  <div class="modal-overlay" id="customDataModal">
+    <div class="modal">
+      <h3>发送自定义数据</h3>
+      <input type="text" id="customDataInput" placeholder="请输入要发送的数据...">
+      <div class="modal-footer">
+        <button class="modal-btn cancel-btn" onclick="closeCustomDataModal()">取消</button>
+        <button class="modal-btn" id="sendCustomBtn" onclick="sendCustomData()">发送</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let device;
+    let server;
+    let scanActive = false;
+    const logElement = document.getElementById('log');
+    const deviceListElement = document.getElementById('deviceList');
+    const customDataModal = document.getElementById('customDataModal');
+    const connectionStatus = document.getElementById('connectionStatus');
+    const connectionText = document.getElementById('connectionText');
+    const batteryStatus = document.getElementById('batteryStatus');
+    const batteryVoltage = document.getElementById('batteryVoltage');
+    const batteryPercentage = document.getElementById('batteryPercentage');
+    const batteryFill = document.getElementById('batteryFill');
+    
+    // 图表相关变量
+    let dataChart;
+    let timeLabels = [];
+    let byte1Data = [];
+    let byte2Data = [];
+    let byte3Data = [];
+    const MAX_DATA_POINTS = 50; // 最多显示的数据点
+    let chartLinesVisible = [true, true, true]; // 控制三条线是否可见
+
+    // 初始化图表
+    function initChart() {
+      const ctx = document.getElementById('dataChart').getContext('2d');
+      
+      dataChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: timeLabels,
+          datasets: [
+            {
+              label: '字节1',
+              data: byte1Data,
+              borderColor: 'rgb(255, 99, 132)',
+              backgroundColor: 'rgba(255, 99, 132, 0.1)',
+              borderWidth: 2,
+              tension: 0.1,
+              fill: false,
+              pointRadius: 3,
+              pointHoverRadius: 5
+            },
+            {
+              label: '字节2',
+              data: byte2Data,
+              borderColor: 'rgb(54, 162, 235)',
+              backgroundColor: 'rgba(54, 162, 235, 0.1)',
+              borderWidth: 2,
+              tension: 0.1,
+              fill: false,
+              pointRadius: 3,
+              pointHoverRadius: 5
+            },
+            {
+              label: '字节3',
+              data: byte3Data,
+              borderColor: 'rgb(75, 192, 192)',
+              backgroundColor: 'rgba(75, 192, 192, 0.1)',
+              borderWidth: 2,
+              tension: 0.1,
+              fill: false,
+              pointRadius: 3,
+              pointHoverRadius: 5
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: {
+              beginAtZero: true,
+              max: 255, // 字节最大值
+              title: {
+                display: true,
+                text: '字节值'
+              },
+              ticks: {
+                stepSize: 50 // 调整Y轴刻度间隔
+              }
+            },
+            x: {
+              title: {
+                display: true,
+                text: '时间'
+              }
+            }
+          },
+          animation: {
+            duration: 0 // 关闭动画，使数据更新更流畅
+          },
+          interaction: {
+            mode: 'index',
+            intersect: false,
+          },
+          plugins: {
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  return `${context.dataset.label}: ${context.raw} (0x${context.raw.toString(16).toUpperCase().padStart(2, '0')})`;
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    // 更新图表数据
+    function updateChart(byte1, byte2, byte3) {
+      if (!dataChart) return;
+      
+      // 获取当前时间（精确到秒）
+      const now = new Date();
+      const timeStr = `${now.getHours()}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
+      
+      // 添加新数据
+      timeLabels.push(timeStr);
+      byte1Data.push(byte1);
+      byte2Data.push(byte2);
+      byte3Data.push(byte3);
+      
+      // 如果数据点超过最大值，移除最早的数据
+      if (timeLabels.length > MAX_DATA_POINTS) {
+        timeLabels.shift();
+        byte1Data.shift();
+        byte2Data.shift();
+        byte3Data.shift();
+      }
+      
+      // 更新图表
+      dataChart.update();
+    }
+
+    // 清除图表数据
+    function clearChart() {
+      timeLabels = [];
+      byte1Data = [];
+      byte2Data = [];
+      byte3Data = [];
+      dataChart.update();
+      log("图表数据已清除");
+    }
+
+    // 切换线条显示状态
+    function toggleChartLines() {
+      // 循环切换每条线的可见性
+      chartLinesVisible = chartLinesVisible.map(visible => !visible);
+      
+      // 更新图表
+      dataChart.data.datasets.forEach((dataset, index) => {
+        dataset.hidden = !chartLinesVisible[index];
+      });
+      
+      dataChart.update();
+      log(`图表线条显示状态已切换: 字节1=${chartLinesVisible[0]}, 字节2=${chartLinesVisible[1]}, 字节3=${chartLinesVisible[2]}`);
+    }
+
+    // 更新电池状态显示
+    function updateBatteryStatus(voltage) {
+      // 显示电池状态区域（首次更新时）
+      if (batteryStatus.style.display === 'none') {
+        batteryStatus.style.display = 'flex';
+      }
+      
+      // 显示电压值
+      batteryVoltage.textContent = `${voltage} mV`;
+      
+      // 估算电池百分比 (假设3.0V为0%，4.2V为100%)
+      const minVoltage = 3000;
+      const maxVoltage = 4200;
+      let percentage = Math.round(((voltage - minVoltage) / (maxVoltage - minVoltage)) * 100);
+      percentage = Math.max(0, Math.min(100, percentage)); // 限制在0-100之间
+      
+      // 更新电池百分比显示和样式
+      batteryPercentage.textContent = `${percentage}%`;
+      
+      // 移除所有状态类
+      batteryPercentage.classList.remove('battery-low', 'battery-medium', 'battery-high');
+      
+      // 根据百分比添加相应类
+      if (percentage < 30) {
+        batteryPercentage.classList.add('battery-low');
+      } else if (percentage < 70) {
+        batteryPercentage.classList.add('battery-medium');
+      } else {
+        batteryPercentage.classList.add('battery-high');
+      }
+      
+      // 更新电池图标填充
+      const fillWidth = 26 * (percentage / 100);
+      batteryFill.setAttribute('width', fillWidth);
+      
+      // 根据电量改变填充颜色
+      if (percentage < 30) {
+        batteryFill.setAttribute('fill', '#f44336');
+      } else if (percentage < 70) {
+        batteryFill.setAttribute('fill', '#ff9800');
+      } else {
+        batteryFill.setAttribute('fill', '#4CAF50');
+      }
+      
+      log(`电池电压: ${voltage} mV (约${percentage}%)`);
+    }
+
+    // 更新连接状态显示
+    function updateConnectionStatus(connected) {
+      if (connected) {
+        connectionStatus.className = "status-indicator status-connected";
+        connectionText.textContent = "已连接";
+        connectionText.style.color = "var(--primary-color)";
+      } else {
+        connectionStatus.className = "status-indicator status-disconnected";
+        connectionText.textContent = "未连接";
+        connectionText.style.color = "";
+        
+        // 隐藏电池状态
+        batteryStatus.style.display = 'none';
+      }
+    }
+
+    // 日志输出函数（带类型）
+    function log(message, type = 'info') {
+      const time = new Date().toLocaleTimeString();
+      const logEntry = document.createElement('div');
+      logEntry.className = `log-entry log-${type}`;
+      logEntry.innerHTML = `[${time}] ${message}`;
+      
+      logElement.appendChild(logEntry);
+      logElement.scrollTop = logElement.scrollHeight;
+      
+      // 限制日志条目数量，防止内存占用过大
+      if (logElement.children.length > 100) {
+        logElement.removeChild(logElement.firstChild);
+      }
+    }
+
+    // 开始扫描BLE设备
+    async function startScan() {
+      if (!navigator.bluetooth) {
+        log("错误：您的浏览器不支持Web Bluetooth API（请使用Chrome或Edge）", 'error');
+        return;
+      }
+
+      try {
+        scanActive = true;
+        document.getElementById('scanBtn').disabled = true;
+        document.getElementById('stopBtn').disabled = false;
+        log("开始扫描BLE设备...（请确保设备处于可发现状态）");
+
+        // 清空设备列表
+        deviceListElement.innerHTML = '';
+
+        // 请求扫描蓝牙设备
+        device = await navigator.bluetooth.requestDevice({
+          filters: [
+            { namePrefix: "whalesbot" },
+          ],
+          optionalServices: [
+            '6e400001-b5a3-f393-e0a9-e50e24dcca9e'  // 服务 UUID
+          ]
+        });
+        if (!device.gatt) throw new Error("匹配到的设备不支持 GATT 协议");
+
+        log(`发现设备：${device.name || '未知设备'}（地址：${device.id}`);
+        
+        // 创建设备项和连接按钮
+        const deviceItem = document.createElement('div');
+        deviceItem.className = 'device-item';
+        deviceItem.dataset.deviceId = device.id;
+        deviceItem.innerHTML = `
+          <strong>${device.name || '未知设备'}</strong><br>
+          ID: ${device.id}<br>
+          <button class="connect-btn" data-device-id="${device.id}">连接此设备</button>
+        `;
+        deviceListElement.appendChild(deviceItem);
+
+        // 为连接按钮添加点击事件
+        const connectBtn = deviceItem.querySelector('.connect-btn');
+        connectBtn.addEventListener('click', async () => {
+          await connectDevice(device);
+        });
+
+        // 监听设备断开连接事件
+        device.addEventListener('gattserverdisconnected', onDisconnected);
+
+      } catch (error) {
+        log(`扫描错误：${error.message}`, 'error');
+        stopScan();
+      }
+    }
+
+    // 设备断开连接处理
+    function onDisconnected(event) {
+      const device = event.target;
+      log(`设备已断开连接：${device.name || '未知设备'}`, 'info');
+      updateConnectionStatus(false);
+      document.getElementById('disconnectBtn').disabled = true;
+      
+      // 标记设备为未连接状态
+      const deviceItems = document.getElementsByClassName('device-item');
+      for (let item of deviceItems) {
+        if (item.dataset.deviceId === device.id) {
+          item.classList.remove('device-connected');
+          break;
+        }
+      }
+    }
+
+    // 停止扫描
+    function stopScan() {
+      scanActive = false;
+      document.getElementById('scanBtn').disabled = false;
+      document.getElementById('stopBtn').disabled = true;
+      log("扫描已停止");
+    }
+
+    let servicesTxRx = {
+      tx: null,
+      rx: null
+    }
+
+    // 连接到选中的蓝牙设备
+    async function connectDevice(device) {
+      try {
+        log(`正在连接到设备：${device.name || '未知设备'}`);
+
+        if (!device.gatt.connected) {
+          await device.gatt.connect();
+        }
+        log(`已连接到设备：${device.name || '未知设备'}`, 'success');
+
+        // 更新UI状态
+        document.getElementById('disconnectBtn').disabled = false;
+        updateConnectionStatus(true);
+        
+        // 标记设备为已连接状态
+        const deviceItems = document.getElementsByClassName('device-item');
+        for (let item of deviceItems) {
+          if (item.dataset.deviceId === device.id) {
+            item.classList.add('device-connected');
+            break;
+          }
+        }
+
+        // 等待设备准备好
+        await new Promise(resolve => setTimeout(resolve, 300));
+
+        // 再次确认连接状态
+        if (!device.gatt.connected) {
+          throw new Error("设备未连接，无法获取服务");
+        }
+        log(`连接状态：${device.gatt.connected}`);
+        log("准备获取服务...");
+        
+        // 发现设备服务
+        const services = await device.gatt.getPrimaryService('6e400001-b5a3-f393-e0a9-e50e24dcca9e');
+        log("服务获取成功，准备获取特征...");
+        const chars = await services.getCharacteristics();
+        log("特征获取成功");
+        
+        // rx: 写入 characteristic
+        servicesTxRx.rx = chars.find(
+          (characteristic) =>
+            characteristic.uuid === '6e400002-b5a3-f393-e0a9-e50e24dcca9e'
+        );
+        // tx: 通知 characteristic
+        servicesTxRx.tx = chars.find(
+          (characteristic) =>
+            characteristic.uuid === '6e400003-b5a3-f393-e0a9-e50e24dcca9e'
+        );
+
+        if (!servicesTxRx.rx || !servicesTxRx.tx) {
+          throw new Error("未找到所需的特征值");
+        }
+
+        // 监听通知
+        await servicesTxRx.tx.startNotifications();
+        log("已启用数据通知");
+        
+        // 先移除可能存在的旧监听器，避免重复
+        servicesTxRx.tx.removeEventListener("characteristicvaluechanged", handleCharacteristicValueChanged);
+        servicesTxRx.tx.addEventListener("characteristicvaluechanged", handleCharacteristicValueChanged);
+
+      } catch (error) {
+        log(`连接错误：${error.message}`, 'error');
+        updateConnectionStatus(false);
+      }
+    }
+
+    // 处理接收到的特征值变化
+    function handleCharacteristicValueChanged(event) {
+      const characteristic = event.target;
+      const value = characteristic.value;
+      if (!value) {
+        log(`收到空数据`, 'info');
+        return;
+      }
+      
+      const array = new Uint8Array(value.buffer);
+      const hex = bytesToHex(array);
+      log(`Notify 收到 ${array.length} 字节：${hex}`, 'success');
+
+      const scriptRsp = parseComBScriptRsp(array);
+      if (scriptRsp) {
+        const status = scriptRsp.ok ? 'OK' : `ERR(${scriptRsp.result})`;
+        log(
+          `脚本应答 0x00D3: ${scriptRsp.rspSubName} ${status}, session=${scriptRsp.sessionId}, seq=${scriptRsp.seq}` +
+          (scriptRsp.rspSub === 0x05 && scriptRsp.seq === 0 ? ' (已受理)' :
+           scriptRsp.rspSub === 0x05 && scriptRsp.seq === 1 ? ' (执行结束)' : ''),
+          scriptRsp.ok ? 'success' : 'error'
+        );
+      }
+      
+      // 解析前两个字节作为电池电量（旧协议兼容）
+      if (array.length >= 2 && array[0] !== 0xAE) {
+        const batteryValue = (array[1] << 8) | array[0];
+        updateBatteryStatus(batteryValue);
+      }
+      
+      // 图表：Com-B 帧用 cmd 字节；否则用后三字节
+      if (array.length >= 8 && array[0] === 0xAE && array[1] === 0xB0) {
+        updateChart(array[6], array[7], array.length > 8 ? array[8] : 0);
+      } else if (array.length >= 5) {
+        updateChart(array[2], array[3], array[4]);
+      } else if (array.length >= 3) {
+        updateChart(array[array.length - 3], array[array.length - 2], array[array.length - 1]);
+      }
+    }
+
+    // 断开连接
+    async function disconnect() {
+      if (device && device.gatt.connected) {
+        await device.gatt.disconnect();
+        log(`已断开与设备的连接：${device.name || '未知设备'}`);
+        document.getElementById('disconnectBtn').disabled = true;
+        updateConnectionStatus(false);
+        
+        // 移除设备连接标记
+        const deviceItems = document.getElementsByClassName('device-item');
+        for (let item of deviceItems) {
+          if (item.dataset.deviceId === device.id) {
+            item.classList.remove('device-connected');
+            break;
+          }
+        }
+      }
+    }
+
+    // 将输入解析为 Uint8Array：优先 Hex，否则 UTF-8 文本
+    function parseSendData(str) {
+      const trimmed = str.trim();
+      if (!trimmed) {
+        throw new Error('数据为空');
+      }
+
+      const hexCandidate = trimmed.replace(/0x/gi, '').replace(/[\s,-]/g, '');
+      if (/^[0-9A-Fa-f]+$/.test(hexCandidate)) {
+        if (hexCandidate.length % 2 !== 0) {
+          throw new Error('Hex 字节数必须为偶数');
+        }
+        const bytes = new Uint8Array(hexCandidate.length / 2);
+        for (let i = 0; i < bytes.length; i++) {
+          bytes[i] = parseInt(hexCandidate.substr(i * 2, 2), 16);
+        }
+        return { bytes, mode: 'hex' };
+      }
+
+      const encoder = new TextEncoder();
+      return { bytes: encoder.encode(trimmed), mode: 'text' };
+    }
+
+    function bytesToHex(array) {
+      return Array.from(array)
+        .map(b => b.toString(16).padStart(2, '0').toUpperCase())
+        .join(' ');
+    }
+
+    function parseComBScriptRsp(array) {
+      if (array.length < 10 || array[0] !== 0xAE || array[1] !== 0xB0) {
+        return null;
+      }
+      const cmd = (array[6] << 8) | array[7];
+      if (cmd !== 0x00D3 || array.length < 14) {
+        return null;
+      }
+      const sessionId = array[8];
+      const rspSub = array[9];
+      const result = array[10];
+      const seq = (array[11] << 8) | array[12];
+      const subNames = { 0x01: 'BEGIN', 0x02: 'DATA', 0x03: 'END', 0x04: 'ABORT', 0x05: 'EXEC', 0x06: 'STOP' };
+      return {
+        sessionId,
+        rspSub,
+        rspSubName: subNames[rspSub] || `0x${rspSub.toString(16)}`,
+        result,
+        seq,
+        ok: result === 0,
+      };
+    }
+
+    const SCRIPT_TEST_FRAMES = [
+      'AE B0 00 1A 0A 01 80 D3 01 01 00 00 00 09 3C E1 1E 06 05 74 31 2E 70 79 48 F8',
+      'AE B0 00 17 0A 01 80 D3 02 01 00 00 70 72 69 6E 74 28 31 29 0A 81 89',
+      'AE B0 00 0C 0A 01 80 D3 03 01 D4 CA',
+    ];
+
+    const SCRIPT_EXEC_FRAME = 'AE B0 00 11 0A 01 80 D3 05 05 74 31 2E 70 79 94 D0';
+    const SCRIPT_STOP_FRAME = 'AE B0 00 0B 0A 01 80 D3 06 BF F1';
+
+    async function sendScriptExec() {
+      if (!servicesTxRx.rx) {
+        log('错误：未连接设备', 'error');
+        return;
+      }
+      log('--- 发送 EXEC t1.py ---');
+      await write(SCRIPT_EXEC_FRAME);
+      log('等待 Notify：seq=0 已受理，seq=1 执行结束', 'info');
+    }
+
+    async function sendScriptStop() {
+      if (!servicesTxRx.rx) {
+        log('错误：未连接设备', 'error');
+        return;
+      }
+      log('--- 发送 STOP ---');
+      await write(SCRIPT_STOP_FRAME);
+    }
+
+    async function sendScriptTestSequence() {
+      if (!servicesTxRx.rx) {
+        log('错误：未连接设备', 'error');
+        return;
+      }
+      for (let i = 0; i < SCRIPT_TEST_FRAMES.length; i++) {
+        const label = ['BEGIN', 'DATA', 'END'][i];
+        log(`--- 发送 ${label} (${i + 1}/3) ---`);
+        await write(SCRIPT_TEST_FRAMES[i]);
+        await new Promise(resolve => setTimeout(resolve, 800));
+      }
+      log('三帧已发送，请查看上方 Notify 日志', 'success');
+    }
+
+    // 写入数据
+    async function write(data) {
+      if (!servicesTxRx.rx) {
+        log("错误：未连接到设备或未找到发送特征", 'error');
+        return;
+      }
+      
+      try {
+        const parsed = parseSendData(data);
+        log(`正在写入（${parsed.mode}，${parsed.bytes.length} 字节）：${bytesToHex(parsed.bytes)}`);
+        await servicesTxRx.rx.writeValue(parsed.bytes.buffer);
+        log("数据发送成功", 'success');
+      } catch (error) {
+        log(`发送数据错误：${error.message}`, 'error');
+      }
+    }
+
+    // 测试发送
+    async function testWrite() {
+      await write('TEST');
+    }
+
+    // 快速发送数据
+    async function sendQuickData() {
+      const input = document.getElementById('quickDataInput');
+      const data = input.value.trim();
+      if (data) {
+        await write(data);
+      } else {
+        log("请输入要发送的数据", 'error');
+      }
+    }
+
+    // 打开自定义数据模态框
+    function openCustomDataModal() {
+      customDataModal.classList.add('active');
+      document.getElementById('customDataInput').focus();
+    }
+
+    // 关闭自定义数据模态框
+    function closeCustomDataModal() {
+      customDataModal.classList.remove('active');
+    }
+
+    // 发送自定义数据
+    async function sendCustomData() {
+      const input = document.getElementById('customDataInput');
+      const data = input.value.trim();
+      
+      if (data) {
+        await write(data);
+        input.value = '';
+        closeCustomDataModal();
+      } else {
+        log("请输入要发送的数据", 'error');
+      }
+    }
+
+    // 点击模态框外部关闭
+    customDataModal.addEventListener('click', (e) => {
+      if (e.target === customDataModal) {
+        closeCustomDataModal();
+      }
+    });
+
+    // 键盘事件支持
+    document.addEventListener('keydown', (e) => {
+      // ESC键关闭模态框
+      if (e.key === 'Escape' && customDataModal.classList.contains('active')) {
+        closeCustomDataModal();
+      }
+      
+      // 回车键在模态框中发送数据
+      if (e.key === 'Enter' && customDataModal.classList.contains('active')) {
+        sendCustomData();
+      }
+    });
+
+    // 页面加载时初始化图表和提示
+    window.onload = function() {
+      initChart();
+      updateConnectionStatus(false);
+      log("欢迎使用Web蓝牙测试工具！");
+      log("Com-B 脚本下发：粘贴 Hex 帧（AE B0 ...），或点「一键发送 t1.py 三帧」");
+      log("注意：此工具仅支持BLE（低功耗蓝牙）设备，且需要在HTTPS或localhost环境下运行");
+      log("支持浏览器：Chrome、Edge（需开启Web Bluetooth支持）");
+    };
+  </script>
+</body>
+</html>
+    
